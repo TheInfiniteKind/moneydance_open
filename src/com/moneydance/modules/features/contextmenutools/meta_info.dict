@@ -1,6 +1,6 @@
 {
-  "vendor" = "Stuart Beesley"
-  "vendor_url" = "https://github.com/TheInfiniteKind/moneydance_open"
+  "vendor" = "Stuart Beesley - StuWareSoftSystems"
+  "vendor_url" = "https://yogi1967.github.io/MoneydancePythonScripts/"
   "module_name" = "Context Menu Tools"
   "module_name.en-GB" = "Context Menu Tools"
   "module_desc" = "Right-click tools for transactions and reminders (value, duplicate, manage splits, reminder tools, navigation, diagnostics, share balances and more)"
