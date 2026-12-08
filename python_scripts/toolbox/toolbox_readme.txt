@@ -257,6 +257,7 @@ ALT-M - Update Mode (** NOTE: Some menu items will disable if currency / securit
         - FIX - Convert Stock to LOT Controlled and Allocate LOTs using FiFo method (MakeFifoCost.py)
         - FIX - Convert Stock to Average Cost Control (and wipe any LOT control records)
         - FIX - Detect and fix Investment Security records not properly linked to Security Master records
+        - FIX - Set blank Security ticker symbols from the Security's identifiers (proposes a ticker from the TICKER identifier or the Security ID; you tick / edit, then save; Edit>Undo enabled)
         - FIX - Thin/Purge Price History (allows you to thin/prune your price history based on parameters you input; also fix 'orphans') (price_history_thinner.py)
         - FIX - Prune Price History's Volume / High / Low data (clears the chosen data from Security price history older than a number of days you enter; dry run or update)
         - FIX - Fix invalid relative currency (& security) rates >> fixes relative rates where <= (1.0/9999999999) or >= 9999999999) (fix_invalid_currency_rates.py)

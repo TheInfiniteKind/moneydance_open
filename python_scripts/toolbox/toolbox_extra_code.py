@@ -16,6 +16,7 @@
 # build: 1005 - Added merge_security_identifier_stores(), and relocated / upgraded all the fiscal Identifier management code
 # build: 1006 - Renamed MD2026 references to MD2027...
 # build: 1007 - vaqua14 fixes...
+# build: 1008 - added fix_blank_security_tickers feature
 ###############################################################################
 # MIT License
 #
@@ -43,7 +44,7 @@
 # Just copy these as needed from main script - do not redefine....
 
 # python definitions
-global os
+global os, re
 
 # Moneydance definitions
 global Account, AccountBookWrapper, AccountBook, Common, GridC, MDIOUtils, StringUtils, DropboxSyncConfigurer
@@ -57,7 +58,7 @@ global Util, InvestUtil, SyncRecord
 global SwingUtilities, JButton, JComboBox, JRadioButton, ButtonGroup
 global File, FileInputStream, FileOutputStream, IOException, JOptionPane, System, String, Boolean, FilenameFilter
 global JList, ListSelectionModel, DefaultListCellRenderer, DefaultListSelectionModel, Color, Desktop
-global BorderFactory, JSeparator, DefaultComboBoxModel, SwingWorker, JPanel, GridLayout, JLabel, GridBagLayout, BorderLayout
+global BorderFactory, JSeparator, DefaultComboBoxModel, SwingWorker, JPanel, GridLayout, JLabel, GridBagLayout, BorderLayout, FlowLayout
 global Paths, Files, StandardCopyOption, Charset
 global AbstractAction, UUID
 global JTextField, JCheckBox, ArrayList, HashMap, Collections
@@ -6112,6 +6113,221 @@ MD2021.2(3088): Adds capability to set the encryption passphrase into an environ
         QuickJFrame(_THIS_METHOD_NAME.upper(), output, copyToClipboard=GlobalVars.lCopyAllToClipBoard_TB, lWrapText=False, lAutoSize=True).show_the_frame()
         txt = "OFX: Your Security's hidden Security Identifier settings have been retrieved and displayed...."
         setDisplayStatus(txt, "B")
+
+    def _isTickerLike(value):
+        if not value: return False
+        if not re.match(r"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,10}[A-Za-z0-9])?$", value): return False
+        if value.isdigit(): return False
+        if len(value) == 9 and re.search(r"[0-9]", value): return False
+        if len(value) == 12 and re.match(r"^[A-Za-z]{2}[A-Za-z0-9]{9}[0-9]$", value): return False
+        return True
+
+    def _isValidSEDOL(value):
+        if not value or len(value) != 7 or not value.isalnum() or not value[-1].isdigit(): return False
+        weights = [1, 3, 1, 7, 3, 9]
+        total = 0
+        for i in range(0, 6):
+            c = value[i].upper()
+            total += (int(c) if c.isdigit() else (ord(c) - ord("A") + 10)) * weights[i]
+        return (10 - (total % 10)) % 10 == int(value[-1])
+
+    def _getProposedTickerForSecurity(sec):
+        # type: (CurrencyType) -> (str, str)
+        schemes = _getLegacySchemesForSecurity(sec) | _getSchemesForSecurity(sec)
+        for scheme in sorted(schemes):
+            if scheme.strip().upper() != "TICKER": continue
+            for schemeID in _getIDsForScheme(sec, scheme):
+                if schemeID and schemeID.strip(): return schemeID.strip(), "TICKER ID"
+        for scheme in sorted(schemes):
+            if scheme.strip().upper() != "SEDOL": continue
+            for schemeID in _getIDsForScheme(sec, scheme):
+                schemeID = (schemeID or "").strip()
+                if _isTickerLike(schemeID) and not _isValidSEDOL(schemeID): return schemeID, "SEDOL (2024 bug)"
+        idString = (sec.getIDString() or "").strip()
+        if idString.startswith("^"): idString = idString[1:].strip()
+        if (_isTickerLike(idString) and not _isValidSEDOL(idString)
+                and idString == idString.upper()
+                and idString.upper() != (sec.getName() or "").strip().upper()
+                and not re.match(r"^STK[0-9]*$", idString)):
+            return idString, "Security ID"
+        return None, None
+
+    def fix_blank_security_tickers():
+        if MD_REF.getCurrentAccountBook() is None: return
+        if not (ToolboxMode.isUpdateMode()): return
+
+        _THIS_METHOD_NAME = "FIX: Set blank Security ticker symbols from the Security's identifiers"
+
+        try:
+            from com.infinitekind.moneydance.model import UndoableChange
+            undo = MD_REF.getUI().getUndoManager()
+        except:
+            UndoableChange = undo = None
+        if UndoableChange is None or undo is None:
+            txt = "%s: Moneydance's Undo is not available in this version - no changes made" %(_THIS_METHOD_NAME)
+            setDisplayStatus(txt, "R"); myPrint("B", txt)
+            myPopupInformationBox(toolbox_frame_, txt, _THIS_METHOD_NAME, JOptionPane.WARNING_MESSAGE)
+            return
+
+        book = MD_REF.getCurrentAccountBook()
+        securities = sorted([s for s in book.getCurrencies().getAllCurrencies() if s.getCurrencyType() is CurrencyType.Type.SECURITY],   # noqa
+                            key=lambda sort_x: sort_x.getName().upper())
+
+        tickersInUse = {}
+        for sec in securities:
+            ticker = (sec.getTickerSymbol() or "").strip()
+            if ticker: tickersInUse.setdefault(ticker.upper(), []).append(sec)
+
+        blankTickerSecurities = [sec for sec in securities if not (sec.getTickerSymbol() or "").strip()]
+
+        holdingAccounts = {}
+        for acct in AccountUtil.allMatchesForSearch(book, AcctFilter.ALL_ACCOUNTS_FILTER):
+            if acct.getAccountType() != Account.AccountType.SECURITY: continue                                         # noqa
+            holdingAccounts.setdefault(acct.getCurrencyType().getUUID(), []).append(acct.getParentAccount())
+
+        def heldByText(_sec):
+            _accts = holdingAccounts.get(_sec.getUUID(), [])
+            if len(_accts) < 1: return "(none)"
+            if len(_accts) == 1: return _accts[0].getAccountName()
+            return "%s accounts" %(len(_accts))
+
+        proposals = []
+        noProposals = []
+        for sec in blankTickerSecurities:
+            proposedTicker, source = _getProposedTickerForSecurity(sec)
+            if proposedTicker is None: noProposals.append(sec)
+            else: proposals.append([sec, proposedTicker, source])
+
+        proposedCounts = {}
+        for sec, proposedTicker, source in proposals:
+            proposedCounts[proposedTicker.upper()] = proposedCounts.get(proposedTicker.upper(), 0) + 1
+
+        clashes = []
+        candidates = []
+        for sec, proposedTicker, source in proposals:
+            if proposedTicker.upper() in tickersInUse:
+                clashes.append([sec, proposedTicker, source, "already used by: %s" %(", ".join([s.getName() for s in tickersInUse[proposedTicker.upper()]]))])
+            elif proposedCounts[proposedTicker.upper()] > 1:
+                clashes.append([sec, proposedTicker, source, "proposed for %s securities" %(proposedCounts[proposedTicker.upper()])])
+            else:
+                candidates.append([sec, proposedTicker, source])
+
+        def reportLine(_sec, _tickerLabel, _ticker, _source):
+            return "  %s held in: %s ID: %s %s: %s source: %s" %(padTruncateWithDots(_sec.getName(), 50), padTruncateWithDots(heldByText(_sec), 30),
+                                                               pad(_sec.getIDString(), 20), _tickerLabel, pad(_ticker, 12), _source)
+
+        def reportClashesAndNoProposals():
+            _output = "\nCLASHES - not offered (%s):\n" %(len(clashes))
+            for _sec, _proposedTicker, _source, _reason in clashes:
+                _output += "%s - %s\n" %(reportLine(_sec, "proposed", _proposedTicker, pad(_source, 16)), _reason)
+            _output += "\nNO PROPOSAL - no ticker-like identifier found (%s):\n" %(len(noProposals))
+            for _sec in noProposals:
+                _output += "  %s held in: %s ID: %s\n" %(padTruncateWithDots(_sec.getName(), 50), padTruncateWithDots(heldByText(_sec), 30), _sec.getIDString())
+            return _output
+
+        rows = []
+        if len(candidates) > 0:
+            listPanel = JPanel(GridBagLayout())
+            listPanel.add(JLabel("Security"), GridC.getc(0, 0).west())
+            listPanel.add(JLabel("Held in"), GridC.getc(1, 0).west())
+            listPanel.add(JLabel("Proposed ticker"), GridC.getc(2, 0).west())
+            listPanel.add(JLabel("Source"), GridC.getc(3, 0).west())
+            y = 1
+            for sec, proposedTicker, source in candidates:
+                cb = JCheckBox(sec.getName(), True)
+                tf = JTextField(proposedTicker, 12)
+                listPanel.add(cb, GridC.getc(0, y).west())
+                listPanel.add(JLabel(heldByText(sec)), GridC.getc(1, y).west())
+                listPanel.add(tf, GridC.getc(2, y).west())
+                listPanel.add(JLabel(source), GridC.getc(3, y).west())
+                rows.append([sec, cb, tf, proposedTicker, source])
+                y += 1
+
+            class SelectAllNoneAction(AbstractAction):
+                def __init__(self, _rows, _select): self._rows = _rows; self._select = _select
+                def actionPerformed(self, event):                                                                       # noqa
+                    for _row in self._rows: _row[1].setSelected(self._select)
+
+            selectAllButton = JButton("Select all")
+            selectAllButton.addActionListener(SelectAllNoneAction(rows, True))
+            selectNoneButton = JButton("Select none")
+            selectNoneButton.addActionListener(SelectAllNoneAction(rows, False))
+            buttonPanel = JPanel(FlowLayout(FlowLayout.LEFT))
+            buttonPanel.add(selectAllButton)
+            buttonPanel.add(selectNoneButton)
+
+            mainPanel = JPanel(BorderLayout())
+            mainPanel.add(JLabel("Securities with a blank ticker symbol, and the proposed ticker (tick to set; the ticker can be edited):"), BorderLayout.NORTH)
+            mainPanel.add(MyJScrollPaneForJOptionPane(listPanel, 900, 600), BorderLayout.CENTER)
+            mainPanel.add(buttonPanel, BorderLayout.SOUTH)
+
+            options = ["CLOSE", "SAVE"]
+            userAction = JOptionPane.showOptionDialog(toolbox_frame_,
+                                                      mainPanel,
+                                                      _THIS_METHOD_NAME,
+                                                      JOptionPane.OK_CANCEL_OPTION,
+                                                      JOptionPane.QUESTION_MESSAGE,
+                                                      getMDIcon(lAlwaysGetIcon=True),
+                                                      options, options[0])
+            if userAction != 1:
+                txt = "%s: closed - no changes made" %(_THIS_METHOD_NAME)
+                setDisplayStatus(txt, "B"); myPrint("B", txt)
+                output = "%s\n" \
+                         " ==================================================\n\n" %(_THIS_METHOD_NAME.upper())
+                output += "CLOSED - no changes made\n\n"
+                output += "Securities with a blank ticker symbol: %s (%s offered)\n" %(len(blankTickerSecurities), len(candidates))
+                output += reportClashesAndNoProposals()
+                output += "\n<END>"
+                QuickJFrame(_THIS_METHOD_NAME.upper(), output, copyToClipboard=GlobalVars.lCopyAllToClipBoard_TB, lWrapText=False, lAutoSize=True).show_the_frame()
+                return
+
+        updated = []
+        notTicked = []
+        leftBlank = []
+        if len(rows) > 0:
+            change = UndoableChange()                                                                                   # noqa
+            for sec, cb, tf, proposedTicker, source in rows:
+                if not cb.isSelected():
+                    notTicked.append([sec, proposedTicker, source])
+                    continue
+                newTicker = (tf.getText() or "").strip()
+                if not newTicker:
+                    leftBlank.append([sec, proposedTicker, source])
+                    continue
+                change.beginModification(sec)
+                sec.setTickerSymbol(newTicker)
+                change.finishModification(sec)
+                updated.append([sec, newTicker, source, newTicker != proposedTicker])
+                myPrint("B", "%s: Security '%s' (ID: %s) ticker set to '%s' (source: %s%s)"
+                        %(_THIS_METHOD_NAME, sec.getName(), sec.getIDString(), newTicker, source, ", edited" if newTicker != proposedTicker else ""))
+            if len(updated) > 0: undo.recordChange(change)
+
+        output = "%s\n" \
+                 " ==================================================\n\n" %(_THIS_METHOD_NAME.upper())
+        output += "Securities with a blank ticker symbol: %s\n\n" %(len(blankTickerSecurities))
+
+        output += "UPDATED (%s) - Edit>Undo will reverse these:\n" %(len(updated))
+        for sec, newTicker, source, lEdited in updated:
+            output += "%s%s\n" %(reportLine(sec, "ticker", newTicker, source), " (edited)" if lEdited else "")
+        if len(notTicked) > 0:
+            output += "\nNOT TICKED - left blank (%s):\n" %(len(notTicked))
+            for sec, proposedTicker, source in notTicked:
+                output += "%s\n" %(reportLine(sec, "proposed", proposedTicker, source))
+        if len(leftBlank) > 0:
+            output += "\nTICKER EDITED TO BLANK - left blank (%s):\n" %(len(leftBlank))
+            for sec, proposedTicker, source in leftBlank:
+                output += "%s\n" %(reportLine(sec, "proposed", proposedTicker, source))
+        output += reportClashesAndNoProposals()
+        output += "\n<END>"
+
+        txt = "%s: %s ticker(s) set, %s not ticked, %s clash(es), %s with no proposal%s" \
+              %(_THIS_METHOD_NAME, len(updated), len(notTicked) + len(leftBlank), len(clashes), len(noProposals), " ** UNDO ENABLED **" if len(updated) > 0 else "")
+        setDisplayStatus(txt, "B"); myPrint("B", txt)
+        if len(updated) > 0:
+            logToolboxUpdates("fix_blank_security_tickers", txt)
+            play_the_money_sound()
+        jif = QuickJFrame(_THIS_METHOD_NAME.upper(), output, copyToClipboard=GlobalVars.lCopyAllToClipBoard_TB, lWrapText=False, lAutoSize=True).show_the_frame()
+        myPopupInformationBox(jif, txt, theMessageType=JOptionPane.INFORMATION_MESSAGE)
 
     ############# END OF THE FISCAL SCHEME ID ROUTINES #########################
 

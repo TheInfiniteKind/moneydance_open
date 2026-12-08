@@ -130,6 +130,7 @@
 # build: 2002 - Vaqua14 bug fixes
 # build: 2002 - Option windows now scroll at a normal speed with the mouse wheel (previously one pixel per step on Windows)
 # build: 2002 - REMOVED toolbox_show_data_mode_in_viewer.py - new menu to toggle the data export show in viewer option/flag (now click on column headings)
+# build: 2002 - NEW: FIX: Set blank Security ticker symbols from the Security's identifiers - tick list of proposed tickers (editable), saved with Edit>Undo enabled
 # build: 2002 - ???
 
 # NOTE: 'The domain/default pair of (kCFPreferencesAnyApplication, AppleInterfaceStyle) does not exist' means that Dark mode is NOT in force
@@ -568,7 +569,7 @@ else:
 
     GlobalVars.TOOLBOX_MINIMUM_TESTED_MD_VERSION = 2020.0
     GlobalVars.TOOLBOX_MAXIMUM_TESTED_MD_VERSION = 2027.0
-    GlobalVars.TOOLBOX_MAXIMUM_TESTED_MD_BUILD =   5511
+    GlobalVars.TOOLBOX_MAXIMUM_TESTED_MD_BUILD =   5513
     GlobalVars.MD_OFX_BANK_SETTINGS_DIR = "https://infinitekind.com/app/md/fis/"
     GlobalVars.MD_OFX_DEFAULT_SETTINGS_FILE = "https://infinitekind.com/app/md/fi2004.dict"
     GlobalVars.MD_OFX_DEBUG_SETTINGS_FILE = "https://infinitekind.com/app/md.debug/fi2004.dict"
@@ -3495,6 +3496,7 @@ Visit: %s (Author's site)
         global list_potentially_duplicate_securities
         global merge_duplicate_securities, move_merge_investment_txns, thin_price_history, diagnose_currencies
         global manage_security_identifiers, merge_security_identifier_stores, OFX_view_security_identifier_settings, output_old_new_scheme_id_info
+        global fix_blank_security_tickers
         global _getLegacyIDForScheme, _getIDsForScheme, _getLegacySchemesForSecurity, _getSchemesForSecurity, _addIDForScheme, _setIDsForScheme
 
         _extraCodeString = myModuleID + "_extra_code" + ".py"
@@ -25176,6 +25178,9 @@ after saving the file, restart Moneydance
                     user_prune_price_history_vol_hi_lo = MenuJRadioButton("FIX: Prune Price History's Volume / High / Low data", False, updateMenu=True)
                     user_prune_price_history_vol_hi_lo.setToolTipText("Clears the Volume / High / Low data from Security price history older than a number of days you choose (dry run or update). THIS CHANGES DATA!")
 
+                    user_fix_blank_security_tickers = MenuJRadioButton("FIX: Set blank Security ticker symbols from the Security's identifiers", False, updateMenu=True)
+                    user_fix_blank_security_tickers.setToolTipText("Proposes a ticker for each Security with a blank ticker (from its identifiers); you tick / edit then save - UNDO will be enabled - THIS CHANGES DATA!")
+
                     user_fix_nonlinked_security_records = MenuJRadioButton("FIX: Detect and fix Investment Security records not properly linked to Security Master records", False, updateMenu=True)
                     user_fix_nonlinked_security_records.setToolTipText("This will scan your Investment Security record and check that it's properly linked to a security master record... Allows you to fix this too")
 
@@ -25191,7 +25196,7 @@ after saving the file, restart Moneydance
                     user_list_curr_sec_dpc = MenuJRadioButton("DIAG: List Security / Currency (hidden) decimal place settings", False)
                     user_list_curr_sec_dpc.setToolTipText("This will list your Security and Currency hidden decimal place settings (and attempt to advise of setup errors)")
 
-                    user_list_potentially_duplicate_securities = MenuJRadioButton("DIAG - Produce a quick report of potentially duplicate securities", False)
+                    user_list_potentially_duplicate_securities = MenuJRadioButton("DIAG: Produce a quick report of potentially duplicate securities", False)
                     user_list_potentially_duplicate_securities.setToolTipText("This show a report of securities that are potentially duplicated")
 
                     user_validateBaseCurr = MenuJRadioButton("DIAG: Validate and fix base currency (run this first)", False)
@@ -25278,7 +25283,7 @@ after saving the file, restart Moneydance
                     userFilters.add(user_diag_price_date)
 
                     if GlobalVars.globalShowDisabledMenuItems or ToolboxMode.isUpdateMode():
-                        rows += 21
+                        rows += 22
                         userFilters.add(JLabel(" "))
                         userFilters.add(ToolboxMode.DEFAULT_MENU_UPDATE_TXT_LBL)
 
@@ -25303,6 +25308,7 @@ after saving the file, restart Moneydance
                         userFilters.add(user_convert_stock_lot_FIFO)
                         userFilters.add(user_convert_stock_avg_cst_control)
                         userFilters.add(user_fix_nonlinked_security_records)
+                        userFilters.add(user_fix_blank_security_tickers)
                         userFilters.add(user_thin_price_history)
                         userFilters.add(user_prune_price_history_vol_hi_lo)
                         userFilters.add(user_fix_invalid_curr_sec)
@@ -25406,6 +25412,7 @@ after saving the file, restart Moneydance
                         if user_fix_duplicate_securities_within_same_investment_account.isSelected():   fix_duplicate_securities_within_same_investment_account()
                         if user_fix_invalid_price_history.isSelected():                                 fix_invalid_price_history()
                         if user_fix_nonlinked_security_records.isSelected():                            detect_fix_nonlinked_investment_security_records()
+                        if user_fix_blank_security_tickers.isSelected():                                fix_blank_security_tickers()
                         if user_thin_price_history.isSelected():                                        thin_price_history()
                         if user_prune_price_history_vol_hi_lo.isSelected():                             prune_price_history_vol_hi_lo()
                         if user_show_open_share_lots.isSelected():                                      show_open_share_lots()
