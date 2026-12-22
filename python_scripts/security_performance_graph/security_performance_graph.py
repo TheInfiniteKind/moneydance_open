@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
-# security_performance_graph.py build: 1016 - November 2026 - Stuart Beesley StuWareSoftSystems
+# security_performance_graph.py build: 1017 - December 2026 - Stuart Beesley StuWareSoftSystems
 
 # requires: MD 2021.1(3069) due to NPE on SwingUtilities - something to do with 'theGenerator.setInfo(reportSpec)'
 
@@ -52,7 +52,8 @@
 # build: 1014 - Switching to CurrencyUtil.convertValue()
 # build: 1015 - BUGFIX Common: backwards text search now finds every match, and popup height uses the height limit (previously could skip a match, and used the width limit)
 # build: 1016 - Security list now scrolls at a normal speed with the mouse wheel (previously one pixel per step on Windows)
-# build: 1016 - ???
+# build: 1017 - Fixes for MD2027 5515 (kotlin of graph class)
+# build: 1017 - ???
 
 #######
 # NOTE: You cannot access protected fields on a subclassed class from python, only protected methods!
@@ -69,7 +70,7 @@
 
 # SET THESE LINES
 myModuleID = u"security_performance_graph"
-version_build = "1016"
+version_build = "1017"
 MIN_BUILD_REQD = 3069
 _I_CAN_RUN_AS_DEVELOPER_CONSOLE_SCRIPT = True
 
@@ -429,7 +430,6 @@ else:
     from com.moneydance.awt.graph import GraphDataSet
     from com.moneydance.util import UiUtil
     from com.moneydance.awt import AwtUtil
-    from com.moneydance.apps.md.view.gui.reporttool import GraphReportUtil
     from com.moneydance.apps.md.controller.time import DateRangeOption
 
     exec("from com.moneydance.apps.md.view.gui.print import MDPrintable, MDPrinter")
@@ -5653,7 +5653,7 @@ Visit: %s (Author's site)
         #     legend.addChangeListener(chart)
         #     chart.addLegend(legend)
 
-    class MyGraphReportUtil(GraphReportUtil):       # Copies: com.moneydance.apps.md.view.gui.reporttool.GraphReportUtil
+    class MyGraphReportUtil():       # Copies: com.moneydance.apps.md.view.gui.reporttool.GraphReportUtil
 
         class ImageSelection(Transferable, ClipboardOwner):
             def __init__(self, image):
