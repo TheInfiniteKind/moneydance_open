@@ -5,6 +5,6 @@
   "module_name.en-GB" = "Context Menu Tools"
   "module_desc" = "Right-click tools for transactions and reminders (value, duplicate, manage splits, reminder tools, navigation, diagnostics, share balances and more)"
   "id" = "contextmenutools"
-  "module_build" = "20"
+  "module_build" = "21"
   "minbuild" = "5253"
 }

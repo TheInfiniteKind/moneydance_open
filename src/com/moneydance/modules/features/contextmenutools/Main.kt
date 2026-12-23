@@ -44,7 +44,7 @@ interface ContextMenuAction {
  *       FILE_OPENED app event (covering the far more common case of a normal startup, and also re-warming for each subsequently
  *       opened file).
  *
- * @author Stuart Beesley - March-August 2026
+ * @author Stuart Beesley (created during 2026)
  * @since MD2024.4(5253) - requires MD2024.4 API moneydance.jar to compile
  */
 class Main : FeatureModule(), PreferencesListener {

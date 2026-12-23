@@ -25,6 +25,9 @@ import com.moneydance.modules.features.contextmenutools.Main
 fun hasAnyProtectedSplit(txn:ParentTxn):Boolean =
   txn.allSplits.any { it.wasDownloaded() }
 
+/** since MD2027(5514) - md+/Plaid txns can be pending - block them for now... */
+fun isPendingDownload(txn:ParentTxn):Boolean = txn.getParameter("ol.pending", null) != null
+
 /** True if the transaction and every one of its splits are Unreconciled. */
 fun isAllUnreconciled(txn:ParentTxn):Boolean =
   txn.clearedStatus == AbstractTxn.ClearedStatus.UNRECONCILED &&

@@ -46,6 +46,8 @@ import kotlin.math.abs
  *   hard block, checked FIRST, before anything else, with no override. A transaction with any
  *   such split simply never offers Paste, Apply Splits Template, or Rebalance Splits at all -
  *   not a confirmation, an outright non-appearance.
+ * - The target must not be a pending download ([isPendingDownload] - `ol.pending` on the parent,
+ *   Moneydance build 5514 onwards); checked second, same hard block.
  *
  * ELIGIBILITY - Paste ([canPasteSplits]): `isTargetEligible(txn)` PLUS:
  * - Target cannot be the same transaction that was copied from.
@@ -211,6 +213,7 @@ class CopyPasteSplits(
   private val string_reason_no_splits = "No splits"
   private val string_reason_inconsistent_currency = "Inconsistent currencies between parent and splits"
   private val string_reason_protected_online_data = "Protected online bank downloaded data"
+  private val string_reason_pending_download = "Pending bank download (not yet posted)"
   private val string_reason_reconciled = "Reconciled/Reconciling (target must be unreconciled)"
   private val string_reason_same_as_source = "Same as copy source (cannot paste over itself)"
   private val string_reason_currency_mismatch_source = "Currency does not match copied source"
@@ -406,10 +409,12 @@ class CopyPasteSplits(
    * Shared target-side eligibility for Paste, Apply Splits Template, and Rebalance Splits (which
    * applies it to itself, being both source and target). Protected-split check is evaluated
    * FIRST and unconditionally - a transaction with any protected split never qualifies as a
-   * target for any of these three actions, full stop, no override.
+   * target for any of these three actions, full stop, no override. A pending download is
+   * blocked the same way, checked second.
    */
   private fun targetEligibilityReason(txn:ParentTxn):String? {
     if (hasAnyProtectedSplit(txn)) return string_reason_protected_online_data
+    if (isPendingDownload(txn)) return string_reason_pending_download
     if (!isEligibleAccountType(txn.account)) return string_reason_account_type
     if (!isAllUnreconciled(txn)) return string_reason_reconciled
     if (!hasCurrencyConsistentSplits(txn)) return string_reason_inconsistent_currency
@@ -422,7 +427,8 @@ class CopyPasteSplits(
    * Strict, all-or-nothing eligibility for Apply Splits Template to Selected Transactions.
    * Returns (0-based index of the first failing item, reason) on the FIRST failure found, or
    * null if every item passes. Checks, per item, in order: is a ParentTxn (not a split row) ->
-   * targetEligibilityReason (protected data, account type, unreconciled, currency-consistent) ->
+   * targetEligibilityReason (protected data, pending download, account type, unreconciled,
+   * currency-consistent) ->
    * single-split only -> same account as every prior item. Stops checking further items the
    * moment one fails - see logBatchBlockedIfDebug for how that's reported.
    */

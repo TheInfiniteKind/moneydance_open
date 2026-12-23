@@ -25,8 +25,6 @@ import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import javax.swing.border.EmptyBorder
 
-@Suppress("DuplicatedCode", "PrivatePropertyName")
-
 /**
  * Adds two mutually-exclusive context-menu actions for correcting a Reminder's own stored
  * transaction value/structure against a real register transaction:
@@ -54,7 +52,9 @@ import javax.swing.border.EmptyBorder
  *
  * ELIGIBILITY: both scenarios require the selected transaction's account, and every candidate
  * reminder's own account, to be BANK or CREDIT_CARD, and require the reminder to be unexpired,
- * not a loan reminder, and share the exact same account as the selected transaction. Scenario A additionally requires
+ * not a loan reminder, and share the exact same account as the selected transaction. Neither
+ * scenario is offered for a pending download ([isPendingDownload], build 5514 onwards), and the
+ * "also update this transaction" checkbox is disabled for one. Scenario A additionally requires
  * both sides to have exactly one split, with that split's currency matching its own account's
  * currency. Scenario B has no split-count or per-split-currency restriction on either side -
  * duplicateAsNew() copies whatever structure the selected transaction actually has.
@@ -70,6 +70,8 @@ import javax.swing.border.EmptyBorder
  *
  * @author Stuart Beesley - August 2026
  */
+@Suppress("DuplicatedCode", "PrivatePropertyName")
+
 class UpdateReminderValue(
   private val allReminders:List<Reminder>? = null
 ):ContextMenuAction {
@@ -201,6 +203,10 @@ class UpdateReminderValue(
       logBlockedIfDebug(LOG_SOURCE, "Account type not eligible for account '${txn.account.fullAccountName}' (${txn.account.getAccountType()})")
       return emptyList()
     }
+    if (isPendingDownload(txn)) {
+      logBlockedIfDebug(LOG_SOURCE, "Pending bank download (not yet posted): '${txn.description}' (${txn.dateInt})")
+      return emptyList()
+    }
 
     val pool = findCandidateReminders(txn, allReminders)
     if (pool.isEmpty()) {
@@ -287,7 +293,7 @@ class UpdateReminderValue(
     val resetButton = buildUseValueButton(string_reset_tooltip, ICON_RESET_PATH, "\u21ba", newValueField, suggestedValue)
     val rewindButton = buildUseValueButton(string_rewind_tooltip, ICON_REWIND_PATH, "\u2190", newValueField, fromValue)
 
-    val canAlsoUpdate = isAllUnreconciled(txn) && !hasAnyProtectedSplit(txn)
+    val canAlsoUpdate = isAllUnreconciled(txn) && !hasAnyProtectedSplit(txn) && !isPendingDownload(txn)
     val alsoUpdateTxnCheckbox = JCheckBox(string_also_update_txn).apply {
       isEnabled = canAlsoUpdate
       isSelected = canAlsoUpdate   // default ticked whenever eligible

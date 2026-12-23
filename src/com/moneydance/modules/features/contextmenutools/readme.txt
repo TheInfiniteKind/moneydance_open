@@ -121,6 +121,7 @@ Copy is allowed when:
 Paste is allowed when (in addition to a copy already existing):
   - you're not pasting back onto the exact transaction you copied from
   - none of the target's existing splits hold protected downloaded/online-bank data
+  - the target is not a pending download (not yet posted by the bank)
   - the target account is a Bank or Credit Card account
   - the target transaction AND all of its existing splits are Unreconciled
   - every split's category on the target is in the same currency as the target account
@@ -151,9 +152,10 @@ Same idea as Copy/Paste, but the source is one of your saved Reminders instead o
 transaction. Useful for a split pattern you use repeatedly - set it up once as a Reminder, then
 apply it whenever you need it. The Reminder itself never needs to actually fire.
 
-The target must pass the exact same rules as a Paste target above (protected data, account type,
-unreconciled, currency-consistent splits) - the only difference is what currency it needs to
-match: a Reminder's own transaction currency, rather than a previously copied one.
+The target must pass the exact same rules as a Paste target above (protected data, pending
+download, account type, unreconciled, currency-consistent splits) - the only difference is what
+currency it needs to match: a Reminder's own transaction currency, rather than a previously
+copied one.
 
 Only Reminders set up as transaction-type reminders are ever considered as a source - plain
 note-style reminders are always excluded, with no config option to include them.
@@ -177,7 +179,8 @@ transactions that all need the same split pattern, rather than doing them one at
 This is strict, all-or-nothing: the option only appears if every single selected transaction
 passes every rule - each one must be a Parent transaction (not a split row), have only one
 split, be in the same account as every other selected transaction, and otherwise meet the same
-target rules as Paste above (protected data, account type, unreconciled, currency-consistent).
+target rules as Paste above (protected data, pending download, account type, unreconciled,
+currency-consistent).
 If even one selected transaction fails any rule, the option doesn't appear at all - turn on
 "Enable debug messages" to see which transaction and rule caused it to be withheld (checking
 stops at the first problem found, so there could be others further down the selection too).
@@ -203,6 +206,7 @@ categories are still right.
 
 Allowed when:
   - none of its splits hold protected downloaded/online-bank data
+  - it is not a pending download (not yet posted by the bank)
   - the account is a Bank or Credit Card account
   - the transaction and all its splits are Unreconciled
   - every split's category is in the same currency as the account
@@ -217,7 +221,8 @@ UPDATE REMINDER
 Right-click a single transaction in a Bank or Credit Card account and, depending on what's
 found, one of two options appears - only ever one of the two, never both. Only Reminders set up
 as transaction-type reminders are ever considered - plain note-style reminders and loan payment
-reminders are always excluded.
+reminders are always excluded. Neither option appears for a pending download (not yet posted by
+the bank), as its amount may still change or the bank may cancel it.
 
   - Update Reminder and Transaction's Value - shown when the transaction has a single split, and
     exactly one active Reminder in the same account has a single split with the exact same
@@ -244,8 +249,9 @@ reminders are always excluded.
 
 This feature only ever changes the Reminder itself (and, if you tick the checkbox in the first
 option, the transaction you right-clicked) - it never touches any other transaction in your
-register, and a downloaded/matched transaction is never modified by this feature regardless of
-which option you use.
+register. The checkbox is not available when that transaction (or any of its splits) is not
+Unreconciled, or when any of its splits holds protected downloaded/online-bank data; an ordinary
+downloaded transaction can otherwise be updated.
 
 Saved one-off instances (Moneydance build 5512 onwards): an occurrence of a reminder saved with
 its own date or amount (Save and Defer).
@@ -378,6 +384,9 @@ the memo swapped into it, regardless of the settings above - those two cases hav
 protecting either way. MD+ transactions are always zapped once found eligible (matching the
 original tool's own behaviour, since their memos are typically unhelpful boilerplate) -
 unconditionally, ignoring every other setting on this list once it's ticked.
+
+Pending downloads (not yet posted by the bank) are always skipped, whatever the settings. The bank
+may still change or cancel them; zap them on a later run once they have posted.
 
 Memos shown in [square brackets] belong to the other side of a transfer and can't be changed from
 this account - right-click the transaction and choose "Show other side" to zap it from there

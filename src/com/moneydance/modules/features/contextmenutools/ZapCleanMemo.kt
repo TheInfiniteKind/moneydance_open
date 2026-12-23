@@ -16,6 +16,7 @@ import com.moneydance.modules.features.contextmenutools.Main.Companion.mdGUI
 import com.moneydance.modules.features.contextmenutools.util.SizedOKButtonWindow
 import com.moneydance.modules.features.contextmenutools.util.Util.logConsole
 import com.moneydance.modules.features.contextmenutools.util.isCmtDebug
+import com.moneydance.modules.features.contextmenutools.util.isPendingDownload
 import com.moneydance.modules.features.contextmenutools.util.logBlockedIfDebug
 import com.moneydance.modules.features.contextmenutools.util.setNameCompat
 import java.awt.GridBagLayout
@@ -282,7 +283,9 @@ class ZapCleanMemo:ContextMenuAction {
     if (type != DownloadType.NON_DOWNLOADED_QIF) {
       if (settings.confirmedOnly && txn.getBooleanParameter(AbstractTxn.TAG_IS_NEW_TXN, false)) return skip("not confirmed (confirmed-only is on)")
     }
-    
+    // handle MD2027(5514) md+/Plaid pending transactions (AbstractTxn#TAG_IS_PENDING) - let's just skip them for now....
+    if (isPendingDownload(txn)) return skip("pending download - not yet posted by the bank")
+
     // Stage 1 - edit-protection. QIF- is exempt here too, for the same underlying reason as the
     // confirmed-only exemption above: this check compares the current memo against Moneydance's
     // own record of what was originally downloaded, and QIF- was never downloaded - there's no
