@@ -7,7 +7,7 @@
 # Moneydance Support Tool
 # ######################################################################################################################
 
-# toolbox.py build: 2001 - 2020 thru 2027 onwards - Stuart Beesley StuWareSoftSystems (>1000 coding hours)
+# toolbox.py build: 2002 - Stuart Beesley StuWareSoftSystems
 # Thanks and credit to Derek Kent(23) for his extensive testing and suggestions....
 # Further thanks to Kevin(N), Dan T Davis, and dwg for their testing, input and OFX Bank help/input.....
 # Credit of course to Moneydance(Sean) and IK retain all copyright over Moneydance internal code
@@ -131,6 +131,7 @@
 # build: 2002 - Option windows now scroll at a normal speed with the mouse wheel (previously one pixel per step on Windows)
 # build: 2002 - REMOVED toolbox_show_data_mode_in_viewer.py - new menu to toggle the data export show in viewer option/flag (now click on column headings)
 # build: 2002 - NEW: FIX: Set blank Security ticker symbols from the Security's identifiers - tick list of proposed tickers (editable), saved with Edit>Undo enabled
+# build: 2002 - Handle the new transaction pending status that arrived in MD2027(5514) - aka AbstractTxn#isPendingDownload and AbstractTxn#TAG_IS_PENDING
 # build: 2002 - ???
 
 # NOTE: 'The domain/default pair of (kCFPreferencesAnyApplication, AppleInterfaceStyle) does not exist' means that Dark mode is NOT in force
@@ -546,7 +547,7 @@ else:
     from com.infinitekind.moneydance.model import DateRange
     from com.infinitekind.moneydance.model import ReportSpec, AddressBookEntry, OnlineService, MoneydanceSyncableItem
     from com.infinitekind.moneydance.model import OnlinePayeeList, OnlinePaymentList, InvestFields, AbstractTxn
-    from com.infinitekind.moneydance.model import CurrencySnapshot, CurrencySplit, OnlineTxnList, CurrencyTable
+    from com.infinitekind.moneydance.model import CurrencySnapshot, CurrencySplit, OnlineTxnList, CurrencyTable         # noqa
     from com.infinitekind.moneydance.model import TxnSet, InvestTxnType, SecurityType, CostCalculation                  # noqa
 
     from com.infinitekind.moneydance.online import OnlineTxnMerger, OFXAuthInfo                                         # noqa
@@ -569,7 +570,7 @@ else:
 
     GlobalVars.TOOLBOX_MINIMUM_TESTED_MD_VERSION = 2020.0
     GlobalVars.TOOLBOX_MAXIMUM_TESTED_MD_VERSION = 2027.0
-    GlobalVars.TOOLBOX_MAXIMUM_TESTED_MD_BUILD =   5513
+    GlobalVars.TOOLBOX_MAXIMUM_TESTED_MD_BUILD =   5515
     GlobalVars.MD_OFX_BANK_SETTINGS_DIR = "https://infinitekind.com/app/md/fis/"
     GlobalVars.MD_OFX_DEFAULT_SETTINGS_FILE = "https://infinitekind.com/app/md/fi2004.dict"
     GlobalVars.MD_OFX_DEBUG_SETTINGS_FILE = "https://infinitekind.com/app/md.debug/fi2004.dict"
@@ -3366,7 +3367,7 @@ Visit: %s (Author's site)
     GlobalVars.MD_APP_FLAG_BUILD = 5505                                                                                 # MD2026.0(5505) 12th August 2026
     def isAppFlagBuild(): return (MD_REF.getBuild() >= GlobalVars.MD_APP_FLAG_BUILD)
     if isAppFlagBuild():
-        from com.infinitekind.util import AppFlag, MDFlags
+        from com.infinitekind.util import AppFlag, MDFlags                                                              # noqa
 
     GlobalVars.MD_MEMREPORTS_UPGRADED_BUILD = 5142                                                                      # MD2024.2(5142)
     def isMemReportsUpgradedBuild(): return (MD_REF.getBuild() >= GlobalVars.MD_MEMREPORTS_UPGRADED_BUILD)
@@ -11331,6 +11332,8 @@ Visit: %s (Author's site)
                 save_fiid = txn.getFIID()
                 txn.setFIID(None)
 
+                wasPending = (txn.getParameter("ol.pending", None) is not None)                                         # AbstractTxn.TAG_IS_PENDING (MD2027(5514))
+
                 save_qif_data = txn.getParameter(QIF_ORIG_DATA_KEY, "")
                 save_qif_sn = txn.getParameter(AbstractTxn.TAG_QIF_IMPORT_SESSION, "")
 
@@ -11353,6 +11356,12 @@ Visit: %s (Author's site)
                     if save_qif_sn != "":
                         txn.setParameter("DISABLED_" + AbstractTxn.TAG_QIF_IMPORT_SESSION, save_qif_sn)
                         txn.setParameter(AbstractTxn.TAG_QIF_IMPORT_SESSION, None)
+
+                    for pendKey in ["ol.pending", "ol.prior-fitids"]:                                                   # AbstractTxn.TAG_IS_PENDING, AbstractTxn.TAG_PRIOR_FITIDS (MD2027(5514))
+                        pendValue = txn.getParameter(pendKey, None)
+                        if pendValue is not None:
+                            txn.setParameter("DISABLED_" + pendKey, pendValue)
+                            txn.setParameter(pendKey, None)
                 else:
 
                     for pKey in list(txn.getParameterKeys()):
@@ -11362,6 +11371,12 @@ Visit: %s (Author's site)
                     # Now QIF data
                     txn.setParameter(QIF_ORIG_DATA_KEY, None)
                     txn.setParameter(AbstractTxn.TAG_QIF_IMPORT_SESSION, None)
+
+                if wasPending and not isinstance(txn, ParentTxn) and not pTxn.wasDownloaded():
+                    pendValue = pTxn.getParameter("ol.pending", None)
+                    if pendValue is not None:
+                        if not lRemove: pTxn.setParameter("DISABLED_ol.pending", pendValue)
+                        pTxn.setParameter("ol.pending", None)
 
                 pTxn.syncItem()
 
@@ -17091,7 +17106,7 @@ after saving the file, restart Moneydance
         whatTxt = ", ".join([n for n, l in (("Volume", lVol), ("High", lHigh), ("Low", lLow)) if l])
 
         book = MD_REF.getCurrentAccountBook()
-        securities = sorted([s for s in book.getCurrencies().getAllCurrencies() if s.getCurrencyType() is CurrencyType.Type.SECURITY],
+        securities = sorted([s for s in book.getCurrencies().getAllCurrencies() if s.getCurrencyType() is CurrencyType.Type.SECURITY],  # noqa
                             key=lambda sort_x: sort_x.getName().upper())
 
         # Volume / high / low are held in hidden fields after load (their keys are removed); itemWillSync() puts the stored values back
