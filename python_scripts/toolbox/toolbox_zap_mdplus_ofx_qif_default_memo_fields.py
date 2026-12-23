@@ -2,7 +2,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
-# toolbox_zap_mdplus_ofx_qif_default_memo_fields.py build: 1007 - December 2025 - Stuart Beesley StuWareSoftSystems
+# toolbox_zap_mdplus_ofx_qif_default_memo_fields.py build: 1009 - December 2026 - Stuart Beesley StuWareSoftSystems
 
 ###############################################################################
 # MIT License
@@ -39,6 +39,7 @@
 # build: 1006 - MD2024.2(5142) - moneydance_extension_loader was nuked and moneydance_this_fm with getResourceAsStream() was provided.
 # build: 1007 - added "script:" fiid support for manual import_fidelity.py from csv extension...
 # build: 1008 - vaqua14 fixes...
+# build: 1009 - handle MD2027(5514) new Plaid's pending transaction status
 
 # Iterates previous x month's md+/ofx/qif transactions across Bank, Credit Card, Investment accounts and zaps the Memo field
 # where it matches certain rules...
@@ -49,7 +50,7 @@
 
 # SET THESE LINES
 myModuleID = u"toolbox_zap_mdplus_ofx_qif_default_memo_fields"
-version_build = "1007"
+version_build = "1009"
 MIN_BUILD_REQD = 4040                 # 2022.2 MD+ builds
 _I_CAN_RUN_AS_DEVELOPER_CONSOLE_SCRIPT = False
 
@@ -3952,6 +3953,9 @@ Visit: %s (Author's site)
                             if (not getExtnParam_include_unconfirmed(getExtnParam_selected_account())
                                     and txn.getBooleanParameter(OL_MATCH_STATUS_TAG, False)):
                                 continue
+
+                        # check for the new MD2027(5514) md+ / Plaid pending status... Let's assume they should not be touched...
+                        if txn.getParameter("ol.pending", None) is not None: continue                                   # AbstractTxn.TAG_IS_PENDING (MD2027(5514))
 
                         # The fix is slightly different for MD+, OFX and QIF. With MD+ the Memo is usually 'junk' / irrelevant
                         # .. but for OFX, only remove Memo if identical to Description... QIF depends if downloaded or manual...
