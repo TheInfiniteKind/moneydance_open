@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
-# toolbox_move_merge_investment_txns.py build: 1013 - July 2024 - Stuart Beesley StuWareSoftSystems
+# toolbox_move_merge_investment_txns.py build: 1015 - December 2026 - Stuart Beesley StuWareSoftSystems
 
 ###############################################################################
 # MIT License
@@ -45,6 +45,7 @@
 # build: 1012 - MyJFrame(v5)
 # build: 1013 - MD2024.2(5142) - moneydance_extension_loader was nuked and moneydance_this_fm with getResourceAsStream() was provided.
 # build: 1014 - vaqua14 fixes...
+# build: 1015 - Cash-like txns (e.g. Div/MiscInc/MiscExp) with no security are now allowed (previously seen as orphans and blocked). Copied latest detect_non_hier_sec_acct_or_orphan_txns()
 
 # Allows the user to select investment transactions and then move them between accounts:
 # Can be called from the Extensions Menu (with/without txns selected); or from Toolbox menu
@@ -55,7 +56,7 @@
 
 # SET THESE LINES
 myModuleID = u"toolbox_move_merge_investment_txns"
-version_build = "1013"
+version_build = "1015"
 MIN_BUILD_REQD = 1904                                               # Check for builds less than 1904 / version < 2019.4
 _I_CAN_RUN_AS_DEVELOPER_CONSOLE_SCRIPT = False
 
@@ -3461,12 +3462,18 @@ Visit: %s (Author's site)
             if lRunningFromToolbox or GlobalVars.selectedInvestmentTransactionsList:
 
                 # Copied from Toolbox main code....
+                def isCashTxnWithoutSecurity(fields, acct):
+                    return (acct.getAccountType() == Account.AccountType.INVESTMENT                                     # noqa
+                            and fields.hasSecurity and fields.security is None and not fields.hasShares)
+
+                # Copied from Toolbox main code....
                 def detect_non_hier_sec_acct_or_orphan_txns(startupCheck=False):
                     if MD_REF.getCurrentAccountBook() is None: return 0
                     txnSet = MD_REF.getCurrentAccountBook().getTransactionSet()
                     fields = InvestFields()
                     count_the_errors = 0
                     count_non_investment_account_errors = 0
+                    count_cash_no_security = 0
 
                     # noinspection PyUnresolvedReferences
                     ATI = Account.AccountType.INVESTMENT
@@ -3490,6 +3497,10 @@ Visit: %s (Author's site)
                         # Check(s) expanded to include all Account Types (as Security records should only be within Investment Accounts)
                         fields.setFieldStatus(txn)
 
+                        if isCashTxnWithoutSecurity(fields, acct):
+                            count_cash_no_security += 1
+                            continue
+
                         if fields.hasSecurity and not acct.isAncestorOf(fields.security):
                             count_the_errors += 1
 
@@ -3512,6 +3523,9 @@ Visit: %s (Author's site)
                     else:
                         if debug or startupCheck:
                             myPrint("B", "NOTE: No investment txn(s) with cross-linked securities were detected...")
+
+                    if count_cash_no_security and (debug or startupCheck):
+                        myPrint("B", "NOTE: %s cash-like txn(s) (Div/MiscInc/MiscExp) have no security - ignored" %(count_cash_no_security))
 
                     if debug:
                         myPrint("B", ".... check took: %s seconds..." %((System.currentTimeMillis() - startTimeMS) / 1000.0))

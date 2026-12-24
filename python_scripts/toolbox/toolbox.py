@@ -132,13 +132,13 @@
 # build: 2002 - REMOVED toolbox_show_data_mode_in_viewer.py - new menu to toggle the data export show in viewer option/flag (now click on column headings)
 # build: 2002 - NEW: FIX: Set blank Security ticker symbols from the Security's identifiers - tick list of proposed tickers (editable), saved with Edit>Undo enabled
 # build: 2002 - Handle the new transaction pending status that arrived in MD2027(5514) - aka AbstractTxn#isPendingDownload and AbstractTxn#TAG_IS_PENDING
+# build: 2002 - Cash-like txns (e.g. Div/MiscInc/MiscExp) with no security (e.g. MD+ downloads) are now allowed and ignored by detect_non_hier_sec_acct_or_orphan_txns() / fix_non_hier_sec_acct_txns() (previously seen as orphans, blocking other functions)
 # build: 2002 - ???
 
 # NOTE: 'The domain/default pair of (kCFPreferencesAnyApplication, AppleInterfaceStyle) does not exist' means that Dark mode is NOT in force
 
 # todo - undo the patch to DetectMobileAppTxnFiles() for Sonoma.. Perhaps put into a Thread()?
 
-# todo - consider whether to allow blank securities on dividends (and MiscInc, MiscExp) in fix_non_hier_sec_acct_txns() etc?
 # todo - Popup box with Sync ID when viewing Sync folders...
 
 # todo - Change JMenuBar in all extensions.... Swap in a parent JRootPane etc...
@@ -19289,6 +19289,10 @@ after saving the file, restart Moneydance
         jif = QuickJFrame(_THIS_METHOD_NAME, output, lJumpToEnd=True, lWrapText=False).show_the_frame()
         myPopupInformationBox(jif,txt,theMessageType=JOptionPane.WARNING_MESSAGE)
 
+    def isCashTxnWithoutSecurity(fields, acct):
+        return (acct.getAccountType() == Account.AccountType.INVESTMENT                                                 # noqa
+                and fields.hasSecurity and fields.security is None and not fields.hasShares)
+
     def fix_non_hier_sec_acct_txns(autofix=False):
 
         _THIS_METHOD_NAME = "FIX: Non-Hierarchical Security Acct Txns".upper()
@@ -19323,6 +19327,7 @@ after saving the file, restart Moneydance
             fields = InvestFields()
 
             iOrphans = 0
+            iCashNoSecurity = 0
             txt = "Scanning for Security Orphans...:"
             output += "\n%s\n" %(txt); myPrint("B",txt)
 
@@ -19345,6 +19350,11 @@ after saving the file, restart Moneydance
 
                 fields.setFieldStatus(_txn)
 
+                if isCashTxnWithoutSecurity(fields, _acct):
+                    iCashNoSecurity += 1
+                    if debug: myPrint("B", "Ignoring cash-like txn with no security in account: '%s'\n%s" %(_acct, _txn.toMultilineString()))
+                    continue
+
                 if fields.hasSecurity and fields.security is None:
                     iOrphans += 1
                     txt = "ERROR: Txn for 'Orphaned' Security: '%s' found within Investment Account: '%s'! (old QIF import or you have force removed a Security with linked TXNs?\n" \
@@ -19353,6 +19363,8 @@ after saving the file, restart Moneydance
                     output += "\n%s\n----------\n" %(txt); myPrint("B",txt)
                     saveInvestmentAccountsNeedingDummy[_acct] = True
 
+            cashNoSecurityTxt = "" if (iCashNoSecurity < 1) else " (note: %s cash-like txns with no security ignored)" %(iCashNoSecurity)
+
             if iOrphans:
                 txt = "ERROR: %s investment txn(s) with 'Orphaned' securities detected (probably an old QIF import or User has force removed Security from Investment Account)" %(iOrphans)
                 if not autofix:
@@ -19360,14 +19372,11 @@ after saving the file, restart Moneydance
                                      txt,
                                      "It's highly likely that you have...:\n"
                                      "a) Historical QIF Import data (improperly imported); OR\n"
-                                     "b) Dividend txns that were downloaded from QIF/OFX/MD+ with no Security assigned; OR\n"
-                                     "c) You have previously clicked 'Actions' > 'Remove Security' from an Investment Account..:\n"
-                                     ".. and where this Security had linked Transactions... You would have been warned and asked to respond 'yes'\n"
-                                     ".. this will have deleted Buy/Sell txns and partially removed the Security from other related txns (e.g. Div, MiscInc/Exp etc)\n"
-                                     ".. these are 'illogical' and/or 'damaged' records.... The proper 'security' linkage is irrecoverable\n"
+                                     "b) Buy/Sell/Dividend Reinvest txns that were downloaded with no Security assigned; OR\n"
+                                     "c) Previously removed a Security that still had linked transactions\n"
                                      ">> Toolbox can 'repair' these txns by assigning a 'dummy' security which you can edit/change later.\n"
-                                     "(suggestion: for a/b above where it's mainly Dividends, use Tools/Securities. Rename security 'TOOLBOX' to 'Dividends(Misc)')\n"
-                                     "**OR** You can restore, or manually edit and repair the txns with your own knowledge of what security was lost...",
+                                     "**OR** You can restore, or manually edit the txns if you know which security was lost...\n"
+                                     "(note: cash-like txns with no security, e.g. Div, MiscInc, MiscExp, are ignored)",
                                      theTitle=_THIS_METHOD_NAME,
                                      OKButtonText="ACKNOWLEDGED",
                                      lAlertLevel=1).go()
@@ -19416,6 +19425,8 @@ after saving the file, restart Moneydance
                     _acct = _txn.getAccount()
                     if _acct.getAccountType() != Account.AccountType.INVESTMENT: continue                               # noqa
                     fields.setFieldStatus(_txn)
+
+                    if isCashTxnWithoutSecurity(fields, _acct): continue
 
                     if fields.hasSecurity and fields.security is None:
 
@@ -19485,6 +19496,8 @@ after saving the file, restart Moneydance
 
                     # at this point we are only dealing with investment parent txns
                     fields.setFieldStatus(txn)
+
+                    if isCashTxnWithoutSecurity(fields, acct): continue
 
                     if fields.hasSecurity and not acct.isAncestorOf(fields.security):
                         count_the_errors += 1
@@ -19626,7 +19639,7 @@ after saving the file, restart Moneydance
 
             if iCountErrors < 1:
                 if lFixedOrphans:
-                    txt = "%s: I found no additional non-hierarchical / invalid txns....... UPDATES COMPLETED" %(_THIS_METHOD_NAME)
+                    txt = "%s: I found no additional non-hierarchical / invalid txns....... UPDATES COMPLETED%s" %(_THIS_METHOD_NAME, cashNoSecurityTxt)
                     output += "\n%s\n" %(txt); myPrint("B",txt)
                     if not autofix:
                         MD_REF.saveCurrentAccount()
@@ -19635,7 +19648,7 @@ after saving the file, restart Moneydance
                         jif = QuickJFrame(_THIS_METHOD_NAME,output,lAlertLevel=1,copyToClipboard=GlobalVars.lCopyAllToClipBoard_TB,lWrapText=False).show_the_frame()
                         myPopupInformationBox(jif, txt)
                     return
-                txt = "%s: CONGRATULATIONS - I found no non-hierarchical / invalid txns......." %(_THIS_METHOD_NAME)
+                txt = "%s: CONGRATULATIONS - I found no non-hierarchical / invalid txns%s" %(_THIS_METHOD_NAME, cashNoSecurityTxt or ".......")
                 output += "\n%s\n" %(txt); myPrint("B",txt)
                 if not autofix:
                     setDisplayStatus(txt, "B")
@@ -19716,6 +19729,7 @@ after saving the file, restart Moneydance
         fields = InvestFields()
         count_the_errors = 0
         count_non_investment_account_errors = 0
+        count_cash_no_security = 0
 
         # noinspection PyUnresolvedReferences
         ATI = Account.AccountType.INVESTMENT
@@ -19739,6 +19753,10 @@ after saving the file, restart Moneydance
             # Check(s) expanded to include all Account Types (as Security records should only be within Investment Accounts)
             fields.setFieldStatus(txn)
 
+            if isCashTxnWithoutSecurity(fields, acct):
+                count_cash_no_security += 1
+                continue
+
             if fields.hasSecurity and not acct.isAncestorOf(fields.security):
                 count_the_errors += 1
 
@@ -19761,6 +19779,9 @@ after saving the file, restart Moneydance
         else:
             if debug or startupCheck:
                 myPrint("B", "NOTE: No investment txn(s) with cross-linked securities were detected...")
+
+        if count_cash_no_security and (debug or startupCheck):
+            myPrint("B", "NOTE: %s cash-like txn(s) (Div/MiscInc/MiscExp) have no security - ignored" %(count_cash_no_security))
 
         if debug:
             myPrint("B", ".... check took: %s seconds..." %((System.currentTimeMillis() - startTimeMS) / 1000.0))
