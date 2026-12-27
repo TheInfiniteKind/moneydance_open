@@ -2570,7 +2570,7 @@ public class MainPriceWindow extends JFrame implements TaskListener {
 				case 0: return 0;
 				case 1: return (aLine.getTicker().compareTo(bLine.getTicker()));
 				case 2: return (aLine.getAlternateTicker().compareTo(bLine.getAlternateTicker()));
-				case 3: return (aLine.getExchange().compareTo(bLine.getExchange()));
+				case 3: return blankIfNull(aLine.getExchange()).compareTo(blankIfNull(bLine.getExchange()));
 				case 4: return (aLine.getAccountName().compareTo(bLine.getAccountName()));
 				case 5: return intComparator.compare(aLine.getSource().toString(), bLine.getSource().toString());
 				case 6: return doubleComparator.compare(aLine.getLastPrice().toString(), bLine.getLastPrice().toString());
@@ -2579,10 +2579,13 @@ public class MainPriceWindow extends JFrame implements TaskListener {
 				case 9: return doubleComparator.compare(aLine.getPercentChg().toString(), bLine.getPercentChg().toString());
 				case 10: return doubleComparator.compare(aLine.getAmtChg().toString(), bLine.getAmtChg().toString());
 				case 11: return intComparator.compare(aLine.getTradeDate().toString(), bLine.getTradeDate().toString());
-				case 12: return aLine.getTradeCur().compareTo(bLine.getTradeCur().toString());
-				case 13: return intComparator.compare(aLine.getVolume().toString(), bLine.getVolume().toString());
+				case 12: return blankIfNull(aLine.getTradeCur()).compareTo(blankIfNull(bLine.getTradeCur()));
+				case 13: return intComparator.compare(blankIfNull(aLine.getVolume()), blankIfNull(bLine.getVolume()));
 			}
 			return 0;
+		}
+		private String blankIfNull(Object value){
+			return value == null ? "" : value.toString();
 		}
 		public void setCol(int col){
 			this.col=col;
