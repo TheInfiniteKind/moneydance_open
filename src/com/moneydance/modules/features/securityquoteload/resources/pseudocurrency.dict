@@ -1,4 +1,4 @@
-{"build":"3036"}
+{"build":"3037"}
 [
   {
     "pseudo": "GBX",
@@ -24,5 +24,20 @@
     "pseudo": "ZAc",
     "multiplier": 0.01,
     "replacement": "ZAR"
+  },
+  {
+    "pseudo": "ILA",
+    "multiplier": 0.01,
+    "replacement": "ILS"
+  },
+  {
+    "pseudo": "ILa",
+    "multiplier": 0.01,
+    "replacement": "ILS"
+  },
+  {
+    "pseudo": "KWF",
+    "multiplier": 0.001,
+    "replacement": "KWD"
   }
 ]
