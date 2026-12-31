@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
-# extract_data.py - build: 1050 - September 2026 - Stuart Beesley
+# extract_data.py - build: 1052 - December 2026 - Stuart Beesley
 #                   You can auto invoke by launching MD with one of the following:
 #                           '-d [datasetpath] -invoke=moneydance:fmodule:extract_data:autoextract:noquit'
 #                           '-d [datasetpath] -invoke=moneydance:fmodule:extract_data:autoextract:quit'
@@ -129,6 +129,7 @@
 # build: 1051 - BUGFIX Account Registers: hidden accounts, foreign currency totals and decimals, split ID and index, opening balance date, attachment links with a dot in the name, tag filter, auto extract single account, sub accounts box and first-use date choice fixed
 # build: 1052 - Reminders now use deferred reminders on MD2027: future list shows each one's own date, amount and account, NextDue shows the moved date, new SavedOneOffInstances column (previously showed the scheduled date and master amount)
 # build: 1052 - Option windows now scroll at a normal speed with the mouse wheel (previously one pixel per step on Windows)
+# build: 1052 - Upgrade MyCostCalculation to v16 for MD2027(5515); latest backport with TxnSortOrder.DATE_THEN_AMOUNT sort fix
 # build: 1052 - ???
 
 # todo - EAR: Switch to 'proper' usage of DateRangeChooser() (rather than my own 'copy')
@@ -481,7 +482,7 @@ else:
 
     from com.moneydance.apps.md.controller.time import TimeInterval, TimeIntervalUtil                                   # noqa
     from com.moneydance.apps.md.view.gui import MDAction
-    from com.infinitekind.moneydance.model import DateRange, TxnSet, InvestFields, InvestTxnType
+    from com.infinitekind.moneydance.model import DateRange, TxnSet, InvestFields, InvestTxnType, TxnSortOrder
     # from com.infinitekind.moneydance.model CostCalculation, CapitalGainResult
     from java.awt.event import HierarchyListener, ActionListener
 
@@ -515,7 +516,7 @@ else:
     from javax.swing.border import CompoundBorder, MatteBorder
     from javax.swing.event import TableColumnModelListener
     from java.lang import Number, Object, StringBuilder
-    from java.util import HashMap, HashSet, Hashtable, LinkedHashSet
+    from java.util import Collections, HashMap, HashSet, Hashtable, LinkedHashSet
     from com.moneydance.apps.md.controller import AppEventListener
     from com.infinitekind.util import StringUtils
     # exec("from java.awt.print import Book")     # IntelliJ doesnt like the use of 'print' (as it's a keyword). Messy, but hey!
@@ -3596,7 +3597,7 @@ Visit: %s (Author's site)
 
 
     class MyCostCalculation:
-        """CostBasis calculation engine (v15). Backport of MD's CostCalculation().
+        """CostBasis calculation engine (v16). Backport of MD's CostCalculation().
         # v2: LOT control fixes
         # v3: added isCostBasisValid()
         # v4: don't incl. fees on misc inc/exp in cbasis with lots, ...fixes for  capital gains to work
@@ -3607,6 +3608,7 @@ Visit: %s (Author's site)
         # v10: MD2026(5500) applied latest fixes, v11: MD2027(5511) applied latest fixes, v12: MD2027(5512) applied latest fixes
         # v13: MD2027(5512) fixed for preparedTxns and obtainCurrentBalanceToo
         # v15: MD2027(5512) applied latest fixes (own-date shares, lot validity walk, tiny sale after a split, available LT/ST shares), tax date support, now uses MyCapitalGainResult
+        # v16: MD2027(5515) applied latest fixes (with TxnSortOrder.DATE_THEN_AMOUNT sort fix)
         """
         # KDoc:
         #Class rewritten/fixed by Stuart Beesley February 2024 - since MD2024(5100)
@@ -3661,7 +3663,7 @@ Visit: %s (Author's site)
         #
 
         COST_DEBUG = False
-        VERSION = 15
+        VERSION = 16
 
         # Calculates the obsolete U.S. IRS double-category average cost figures (LT/ST shares held before each sale).
         # The IRS withdrew the method in 2011. Currently on; it will be off by default in a future release.
@@ -3724,7 +3726,9 @@ Visit: %s (Author's site)
                             it.getDateInt(), it.getSplitAmount()) for it in self.getUnmatchedSellTxns())
                 myPrint("B", "... invalid cost basis txns: %s" %(invalidStr))
 
-            self.txns.sortWithComparator(TxnUtil.DATE_THEN_AMOUNT_COMPARATOR.reversed())        # Most recent date first by index
+            # CHANGED FOR THE BACKPORT - uses TxnSortOrder, not TxnUtil.DATE_THEN_AMOUNT_COMPARATOR (as Moneydance's own CostCalculation does):
+            # before build 5512 that one can sort large same-day trades the wrong way round.
+            self.txns.sortWithComparator(Collections.reverseOrder(TxnSortOrder.DATE_THEN_AMOUNT))   # Most recent date first by index
             if unRealizedSaleTxn is not None: self.txns.insertTxnAt(unRealizedSaleTxn, 0)       # Always insert as first/most recent txn
 
             self.asOfDate = self.deriveRealBalanceDateInt()
@@ -4412,7 +4416,7 @@ Visit: %s (Author's site)
             for gain in gains:
                 if (gain.getTxn() is not None and not (self.unRealizedSaleTxn is not None and gain.getTxn() == self.unRealizedSaleTxn)): sales.append(gain)
                 else: others.append(gain)
-            # arrives in CC order (date, then shares largest first - TxnUtil.DATE_THEN_AMOUNT_COMPARATOR); the sort is stable,
+            # arrives in CC order (date, then shares largest first - TxnSortOrder.DATE_THEN_AMOUNT); the sort is stable,
             # so same-day sales keep that order - no UUID tie-break, which would reorder them at random
             sales.sort(key=lambda sale: (sale.getTxn().getTaxDateInt(), sale.getTxn().getDateInt()))
             return sales + others

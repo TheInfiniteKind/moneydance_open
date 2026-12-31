@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
-# net_account_balances_extra_code.py build: 1005 - October 2026 - Stuart Beesley StuWareSoftSystems
+# net_account_balances_extra_code.py build: 1006 - December 2026 - Stuart Beesley StuWareSoftSystems
 
 # To avoid the dreaded issue below, moving some code here....:
 # java.lang.RuntimeException: java.lang.RuntimeException: For unknown reason, too large method code couldn't be resolved
@@ -12,6 +12,7 @@
 # build: 1003 - Updated MyCostCalculation(v12) - inline with MD2027(5512) alpha 18th September 2027
 # build: 1004 - Updated MyCostCalculation(v14) - inline with MD2027(5512) alpha 21st September 2027 (preparedTxns)
 # build: 1005 - Updated MyCostCalculation(v15) - inline with MD2027(5512) alpha 3rd October 2026 (CC fixes, tax dates); added MyCapitalGainResult(v1)
+# build: 1006 - Upgrade MyCostCalculation(v16) - for MD2027(5515); latest backport with TxnSortOrder.DATE_THEN_AMOUNT sort fix
 ###############################################################################
 # MIT License
 #
@@ -63,8 +64,8 @@ global PropertyChangeListener, DefaultComboBoxModel, GridBagLayout, GridC, Integ
 global isDateRangeChooserUpgradedBuild, MyJComboBox, MyJLabel, MyJTextFieldAsInt, MyJPanel                              # mine
 
 # MyCostCalculation globals / definitions
-from java.util import HashMap, HashSet, Hashtable, LinkedHashSet
-from com.infinitekind.moneydance.model import AccountBook, InvestFields, InvestTxnType
+from java.util import Collections, HashMap, HashSet, Hashtable, LinkedHashSet
+from com.infinitekind.moneydance.model import AccountBook, InvestFields, InvestTxnType, TxnSortOrder
 # from com.infinitekind.moneydance.model import CapitalGainResult                      # no longer used - replaced by MyCapitalGainResult (below)
 global Account, AbstractTxn, SplitTxn, InvestUtil, TxnSet
 global CurrencyUtil, CurrencyType, TxnUtil
@@ -1296,7 +1297,7 @@ try:
 
 
     class MyCostCalculation:
-        """CostBasis calculation engine (v15). Backport of MD's CostCalculation().
+        """CostBasis calculation engine (v16). Backport of MD's CostCalculation().
         # v2: LOT control fixes
         # v3: added isCostBasisValid()
         # v4: don't incl. fees on misc inc/exp in cbasis with lots, ...fixes for  capital gains to work
@@ -1307,6 +1308,7 @@ try:
         # v10: MD2026(5500) applied latest fixes, v11: MD2027(5511) applied latest fixes, v12: MD2027(5512) applied latest fixes
         # v13: MD2027(5512) fixed for preparedTxns and obtainCurrentBalanceToo
         # v15: MD2027(5512) applied latest fixes (own-date shares, lot validity walk, tiny sale after a split, available LT/ST shares), tax date support, now uses MyCapitalGainResult
+        # v16: MD2027(5515) applied latest fixes (with TxnSortOrder.DATE_THEN_AMOUNT sort fix)
         """
         # KDoc:
         #Class rewritten/fixed by Stuart Beesley February 2024 - since MD2024(5100)
@@ -1361,7 +1363,7 @@ try:
         #
 
         COST_DEBUG = False
-        VERSION = 15
+        VERSION = 16
 
         # Calculates the obsolete U.S. IRS double-category average cost figures (LT/ST shares held before each sale).
         # The IRS withdrew the method in 2011. Currently on; it will be off by default in a future release.
@@ -1424,7 +1426,9 @@ try:
                             it.getDateInt(), it.getSplitAmount()) for it in self.getUnmatchedSellTxns())
                 myPrint("B", "... invalid cost basis txns: %s" %(invalidStr))
 
-            self.txns.sortWithComparator(TxnUtil.DATE_THEN_AMOUNT_COMPARATOR.reversed())        # Most recent date first by index
+            # CHANGED FOR THE BACKPORT - uses TxnSortOrder, not TxnUtil.DATE_THEN_AMOUNT_COMPARATOR (as Moneydance's own CostCalculation does):
+            # before build 5512 that one can sort large same-day trades the wrong way round.
+            self.txns.sortWithComparator(Collections.reverseOrder(TxnSortOrder.DATE_THEN_AMOUNT))   # Most recent date first by index
             if unRealizedSaleTxn is not None: self.txns.insertTxnAt(unRealizedSaleTxn, 0)       # Always insert as first/most recent txn
 
             self.asOfDate = self.deriveRealBalanceDateInt()
@@ -2112,7 +2116,7 @@ try:
             for gain in gains:
                 if (gain.getTxn() is not None and not (self.unRealizedSaleTxn is not None and gain.getTxn() == self.unRealizedSaleTxn)): sales.append(gain)
                 else: others.append(gain)
-            # arrives in CC order (date, then shares largest first - TxnUtil.DATE_THEN_AMOUNT_COMPARATOR); the sort is stable,
+            # arrives in CC order (date, then shares largest first - TxnSortOrder.DATE_THEN_AMOUNT); the sort is stable,
             # so same-day sales keep that order - no UUID tie-break, which would reorder them at random
             sales.sort(key=lambda sale: (sale.getTxn().getTaxDateInt(), sale.getTxn().getDateInt()))
             return sales + others
