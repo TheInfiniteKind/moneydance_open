@@ -87,6 +87,8 @@
 # build: 1035 - BUGFIX: amounts now in the reminder account's currency (previously base currency); fixed errors when clicking below the rows or after dragging columns; list now empties when the last reminder is deleted; first row now remembered when selected
 # build: 1035 - BUGFIX Common: backwards text search now finds every match, and popup height uses the height limit (previously could skip a match, and used the width limit)
 # build: 1036 - List now shows each deferred reminder's own date, amount and account on MD2027, and Skip clears it (previously showed the scheduled date and master amount, and Skip left it behind)
+# build: 1036 - BUGFIX: asof end last fiscal year now gives 29th February in leap years (previously 28th)
+# build: 1036 - BUGFIX: asof 30/60/90/120/180/365 days ago now give the correct date (previously one day too late)
 # build: 1036 - ???
 
 # todo - @he "Include subtotals / totals. Would be nice if user could select what to subtotal (by date / by account for sure)"
@@ -3559,7 +3561,7 @@ Visit: %s (Author's site)
                 elif forOptionKey == "asof_today":                   rtnVal = DateUtil.incrementDate(calculatedTodayInt, 0, 0, -0)
                 elif forOptionKey == "asof_yesterday":               rtnVal = DateUtil.incrementDate(calculatedTodayInt, 0, 0, -1)
                 elif forOptionKey == "asof_end_this_fiscal_year":    rtnVal = DateUtil.lastDayInFiscalYear(calculatedTodayInt)
-                elif forOptionKey == "asof_end_last_fiscal_year":    rtnVal = DateUtil.decrementYear(DateUtil.lastDayInFiscalYear(calculatedTodayInt))
+                elif forOptionKey == "asof_end_last_fiscal_year":    rtnVal = DateUtil.lastDayInFiscalYear(DateUtil.decrementYear(calculatedTodayInt))
                 elif forOptionKey == "asof_end_last_fiscal_quarter": rtnVal = DateUtil.lastDayInFiscalQuarter(DateUtil.incrementDate(calculatedTodayInt, 0, -3, 0))
                 elif forOptionKey == "asof_end_this_quarter":        rtnVal = DateUtil.lastDayInQuarter(calculatedTodayInt)
                 elif forOptionKey == "asof_end_this_year":           rtnVal = DateUtil.lastDayInYear(calculatedTodayInt)
@@ -3570,12 +3572,12 @@ Visit: %s (Author's site)
                 elif forOptionKey == "asof_end_last_quarter":        rtnVal = DateUtil.lastDayInQuarter(DateUtil.incrementDate(calculatedTodayInt, 0, -3, 0))
                 elif forOptionKey == "asof_end_last_month":          rtnVal = DateUtil.incrementDate(DateUtil.firstDayInMonth(calculatedTodayInt), 0, 0, -1)
                 elif forOptionKey == "asof_end_last_week":           rtnVal = DateUtil.incrementDate(DateUtil.firstDayInWeek(calculatedTodayInt), 0, 0, -1)
-                elif forOptionKey == "asof_30_days_ago":             rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, (-29  * (skipBackPeriods + 1)) -skipBackPeriods)
-                elif forOptionKey == "asof_60_days_ago":             rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, (-59  * (skipBackPeriods + 1)) -skipBackPeriods)
-                elif forOptionKey == "asof_90_days_ago":             rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, (-89  * (skipBackPeriods + 1)) -skipBackPeriods)
-                elif forOptionKey == "asof_120_days_ago":            rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, (-119 * (skipBackPeriods + 1)) -skipBackPeriods)
-                elif forOptionKey == "asof_180_days_ago":            rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, (-179 * (skipBackPeriods + 1)) -skipBackPeriods)
-                elif forOptionKey == "asof_365_days_ago":            rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, (-364 * (skipBackPeriods + 1)) -skipBackPeriods)
+                elif forOptionKey == "asof_30_days_ago":             rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, -30  * (skipBackPeriods + 1))
+                elif forOptionKey == "asof_60_days_ago":             rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, -60  * (skipBackPeriods + 1))
+                elif forOptionKey == "asof_90_days_ago":             rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, -90  * (skipBackPeriods + 1))
+                elif forOptionKey == "asof_120_days_ago":            rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, -120 * (skipBackPeriods + 1))
+                elif forOptionKey == "asof_180_days_ago":            rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, -180 * (skipBackPeriods + 1))
+                elif forOptionKey == "asof_365_days_ago":            rtnVal = DateUtil.incrementDate(realTodayInt, 0, 0, -365 * (skipBackPeriods + 1))
                 else: raise Exception("Error: asof date key ('%s') invalid?!" %(forOptionKey))
                 return rtnVal
 

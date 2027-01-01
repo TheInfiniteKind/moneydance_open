@@ -130,6 +130,7 @@
 # build: 1052 - Reminders now use deferred reminders on MD2027: future list shows each one's own date, amount and account, NextDue shows the moved date, new SavedOneOffInstances column (previously showed the scheduled date and master amount)
 # build: 1052 - Option windows now scroll at a normal speed with the mouse wheel (previously one pixel per step on Windows)
 # build: 1052 - Upgrade MyCostCalculation to v16 for MD2027(5515); latest backport with TxnSortOrder.DATE_THEN_AMOUNT sort fix
+# build: 1052 - BUGFIX: last fiscal year now ends on 29th February in leap years (previously 28th)
 # build: 1052 - ???
 
 # todo - EAR: Switch to 'proper' usage of DateRangeChooser() (rather than my own 'copy')
@@ -6379,7 +6380,7 @@ Visit: %s (Author's site)
             elif selectedOption ==  "this_year":            return (DateUtil.firstDayInYear(todayInt), DateUtil.lastDayInYear(todayInt))
             elif selectedOption ==  "this_fiscal_year":     return (DateUtil.firstDayInFiscalYear(todayInt), DateUtil.lastDayInFiscalYear(todayInt))
             elif selectedOption ==  "fiscal_year_to_date":  return (DateUtil.firstDayInFiscalYear(todayInt), todayInt)
-            elif selectedOption ==  "last_fiscal_year":     return (DateUtil.decrementYear(DateUtil.firstDayInFiscalYear(todayInt)), DateUtil.decrementYear(DateUtil.lastDayInFiscalYear(todayInt)))
+            elif selectedOption ==  "last_fiscal_year":     return (DateUtil.firstDayInFiscalYear(DateUtil.decrementYear(todayInt)), DateUtil.lastDayInFiscalYear(DateUtil.decrementYear(todayInt)))
             elif selectedOption ==  "last_fiscal_quarter":  return (DateUtil.firstDayInFiscalQuarter(DateUtil.incrementDate(todayInt, 0, -3, 0)), DateUtil.lastDayInFiscalQuarter(DateUtil.incrementDate(todayInt, 0, -3, 0)))
             elif selectedOption ==  "this_quarter":         return (DateUtil.firstDayInQuarter(todayInt), DateUtil.lastDayInQuarter(todayInt))
             elif selectedOption ==  "this_month":           return (DateUtil.firstDayInMonth(todayInt), DateUtil.lastDayInMonth(todayInt))

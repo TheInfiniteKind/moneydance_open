@@ -117,6 +117,8 @@ assert isinstance(0/1, float), "LOGIC ERROR: Custom Balances extension assumes t
 # build: 2002 - Settings window now scrolls at a normal speed with the mouse wheel (previously one pixel per step on Windows)
 # build: 2002 - Settings window now opens wide enough for large fonts (previously the left side, with the row labels, was cut off)
 # build: 2002 - Upgrade MyCostCalculation to v16 for MD2027(5515); latest backport with TxnSortOrder.DATE_THEN_AMOUNT sort fix
+# build: 2002 - BUGFIX: asof end last fiscal year now gives 29th February in leap years (previously 28th)
+# build: 2002 - BUGFIX: asof 30/60/90/120/180/365 days ago now give the correct date (previously one day too late)
 # build: 2002 - ???
 
 # todo - tweak getConvertXBalanceRecursive() and getXBalance() to also exclude inactives from recursive balances (like apply networth rules)
